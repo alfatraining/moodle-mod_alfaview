@@ -65,10 +65,38 @@ $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_context($modulecontext);
 
 $template = new stdClass();
+$moderator = has_capability('mod/alfaview:moderate', $modulecontext);
+$guest = !$moderator && is_guest($modulecontext);
+$meeting = $moduleinstance->type === 'meeting';
+$status = $meeting ? alfaview_meeting_status($moduleinstance, $moderator) : 'open';
+if ($meeting && !empty($moduleinstance->room_settings_id)) {
+    $template->meeting = alfaview_meeting_date($moduleinstance);
+}
 if (empty($moduleinstance->room_settings_id)) {
-    // Restored on a site whose alfaview account doesn't have the room.
-    $template->roomMissing = true;
+    // Restored on a site whose alfaview account doesn't have the room, or a meeting whose date had passed.
+    $template->roomMissing = !$meeting;
+    $template->meetingMissing = $meeting;
+} else if ($guest && $moduleinstance->guest_role === 'none') {
+    $template->guestNotAllowed = true;
+} else if ($status === 'ended') {
+    $template->meetingEnded = true;
+} else if ($status === 'upcoming') {
+    $template->meetingOpens = get_string(
+        'meeting_opens',
+        'mod_alfaview',
+        userdate(alfaview_meeting_opens($moduleinstance, $moderator), get_string('strftimedaydatetime', 'langconfig'))
+    );
+} else if (isguestuser()) {
+    // Everyone using the guest account has the same name, so guests enter their own before joining.
+    $template->canJoin = true;
+    $template->guestForm = [
+        'action' => (new moodle_url('/mod/alfaview/join.php'))->out(false),
+        'cmid' => $cm->id,
+        'sesskey' => sesskey(),
+        'name' => $SESSION->mod_alfaview_guestname ?? '',
+    ];
 } else {
+    $template->canJoin = true;
     // The join link is created on click (join.php), so it can't expire while the page is open.
     $template->joinLink = (new moodle_url('/mod/alfaview/join.php', ['id' => $cm->id, 'sesskey' => sesskey()]))->out(false);
     $template->webclientJoinLink = (new moodle_url(

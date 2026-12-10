@@ -28,6 +28,7 @@ use Alfaview\Client\Model\APICredentials;
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/mod/alfaview/vendor/autoload.php');
+require_once($CFG->dirroot . '/mod/alfaview/lib.php');
 
 if ($ADMIN->fulltree) {
     // Settings page heading.
@@ -63,9 +64,17 @@ if ($ADMIN->fulltree) {
     $default = '';
     $settings->add(new admin_setting_configtext($name, $title, $description, $default));
 
+    // Permission group of guests in alfaview: the default for new activities, which the admin can lock.
+    $name = 'mod_alfaview/guest_role';
+    $title = get_string('guest_role', 'mod_alfaview');
+    $description = get_string('guest_role_desc', 'mod_alfaview');
+    $setting = new admin_setting_configselect($name, $title, $description, 'participant', alfaview_guest_role_choices());
+    $setting->set_locked_flag_options(admin_setting_flag::ENABLED, false);
+    $settings->add($setting);
+
     // Test connection to alfaview.
     // Only on the plugin's own settings page; CLI installs and upgrades load this file without a page URL.
-    if ($PAGE->has_set_url() && $PAGE->url == $CFG->wwwroot . '/' . $CFG->admin . '/settings.php?section=modsettingalfaview') {
+    if ($PAGE->has_set_url() && $PAGE->url->compare(new moodle_url('/admin/settings.php', ['section' => 'modsettingalfaview']))) {
         $config = get_config('mod_alfaview');
         $testapiclientid = $config->api_client_id;
         $testapicode = $config->api_code;

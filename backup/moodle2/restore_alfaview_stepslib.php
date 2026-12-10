@@ -48,7 +48,19 @@ class restore_alfaview_activity_structure_step extends restore_activity_structur
 
         $data = (object) $data;
         $data->course = $this->get_courseid();
-        $data->room_settings_id = $this->get_room_settings_id($data->room_id ?? '');
+        // Older backups have no guest_role. Guests joined as participants then.
+        $data->guest_role = $data->guest_role ?? 'participant';
+        // Older backups have no meetings.
+        $data->type = $data->type ?? 'room';
+        $data->meeting_start = $this->apply_date_offset($data->meeting_start ?? 0);
+        $data->meeting_end = $this->apply_date_offset($data->meeting_end ?? 0);
+        $grouping = $data->subroom_grouping ?? 0;
+        $data->subroom_grouping = $grouping ? (int)$this->get_mappingid('grouping', $grouping) : 0;
+        if ($data->type === 'meeting') {
+            $data->room_settings_id = $this->create_meeting($data);
+        } else {
+            $data->room_settings_id = $this->get_room_settings_id($data->room_id ?? '');
+        }
         unset($data->room_id);
 
         $newitemid = $DB->insert_record('alfaview', $data);
@@ -82,6 +94,36 @@ class restore_alfaview_activity_structure_step extends restore_activity_structur
             return alfaview_manage_room_settings($roomid);
         } catch (moodle_exception $e) {
             $this->log("alfaview room $roomid could not be set up, the activity has to be linked to a room again: " .
+                $e->getMessage(), backup::LOG_WARNING);
+            return 0;
+        }
+    }
+
+    /**
+     * Creates a new alfaview meeting for a restored activity.
+     *
+     * A meeting belongs to one activity, so even a course copy on the same site gets a new one, with the dates shifted
+     * like the rest of the course. If the date has passed or alfaview refuses the meeting, the activity is restored
+     * without one and a teacher has to set a new date.
+     *
+     * @param stdClass $data The activity from the backup.
+     * @return int The room settings ID, or 0 if the activity has no meeting.
+     */
+    private function create_meeting($data) {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/alfaview/lib.php');
+
+        if ($data->meeting_end <= time()) {
+            $this->log(
+                "The date of alfaview meeting \"{$data->name}\" has passed, a teacher has to set a new date.",
+                backup::LOG_WARNING
+            );
+            return 0;
+        }
+        try {
+            return alfaview_create_meeting($data);
+        } catch (moodle_exception $e) {
+            $this->log("alfaview meeting \"{$data->name}\" could not be created, a teacher has to set a new date: " .
                 $e->getMessage(), backup::LOG_WARNING);
             return 0;
         }

@@ -49,16 +49,44 @@ if (!$roomsettings) {
     redirect($viewurl, get_string('room_missing', 'mod_alfaview'), null, \core\output\notification::NOTIFY_ERROR);
 }
 
-// Moderators join with the moderator group link, everyone else as participant.
-if (has_capability('mod/alfaview:moderate', $modulecontext)) {
-    $accesskey = $roomsettings->teacher_id;
-} else {
-    $accesskey = $roomsettings->student_id;
+$moderator = has_capability('mod/alfaview:moderate', $modulecontext);
+$guest = !$moderator && is_guest($modulecontext);
+if ($guest && $moduleinstance->guest_role === 'none') {
+    redirect($viewurl, get_string('guest_join_not_allowed', 'mod_alfaview'), null, \core\output\notification::NOTIFY_ERROR);
+}
+if ($moduleinstance->type === 'meeting') {
+    // Before the meeting opens, alfaview refuses participants with a confusing message about missing permissions.
+    $status = alfaview_meeting_status($moduleinstance, $moderator);
+    if ($status === 'ended') {
+        redirect($viewurl, get_string('meeting_ended', 'mod_alfaview'), null, \core\output\notification::NOTIFY_ERROR);
+    } else if ($status === 'upcoming') {
+        $opens = userdate(alfaview_meeting_opens($moduleinstance, $moderator), get_string('strftimedaydatetime', 'langconfig'));
+        redirect($viewurl, get_string('meeting_opens', 'mod_alfaview', $opens), null, \core\output\notification::NOTIFY_ERROR);
+    }
+}
+
+$displayname = $USER->firstname . " " . $USER->lastname;
+if (isguestuser()) {
+    // Everyone using the guest account has the same name, so guests enter their own.
+    $guestname = core_text::substr(trim(optional_param('name', '', PARAM_TEXT)), 0, 100);
+    if ($guestname === '') {
+        redirect($viewurl, get_string('guest_name_missing', 'mod_alfaview'), null, \core\output\notification::NOTIFY_ERROR);
+    }
+    $SESSION->mod_alfaview_guestname = $guestname;
+    $displayname = get_string('guest_display_name', 'mod_alfaview', $guestname);
 }
 
 $api = new mod_alfaview_api();
-$displayname = $USER->firstname . " " . $USER->lastname;
 try {
+    // Moderators join with the moderator group link, guests with the link of the activity's guest_role setting,
+    // everyone else as participant.
+    if ($moderator) {
+        $accesskey = $roomsettings->teacher_id;
+    } else if ($guest) {
+        $accesskey = alfaview_get_guest_access_key($roomsettings, $moduleinstance->guest_role);
+    } else {
+        $accesskey = $roomsettings->student_id;
+    }
     $webclientblocked = $webclient && $api->is_webclient_blocked($roomsettings->room_id);
     if (!$webclientblocked) {
         $joinlink = $api->create_join_link($accesskey, $displayname, $roomsettings->room_id, $webclient);

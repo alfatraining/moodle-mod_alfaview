@@ -7,7 +7,18 @@
         <FIELD NAME="name" TYPE="char" LENGTH="300" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="intro" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="type" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="room" SEQUENCE="false" COMMENT="room (an existing alfaview room) or meeting (a scheduled alfaview meeting with its own room)"/>
         <FIELD NAME="room_settings_id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="foreign key to alfaview room settings"/>
+        <FIELD NAME="guest_role" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="participant" SEQUENCE="false" COMMENT="alfaview permission group of guests: none, spectator, guest or participant"/>
+        <FIELD NAME="meeting_start" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="start of the meeting"/>
+        <FIELD NAME="meeting_end" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="end of the meeting"/>
+        <FIELD NAME="early_access" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="minutes before the start of the meeting in which participants can join"/>
+        <FIELD NAME="waiting_room" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="whether participants of the meeting wait until a moderator admits them"/>
+        <FIELD NAME="waiting_room_note" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="welcome note of the waiting room"/>
+        <FIELD NAME="subrooms" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="whether the meeting gets one subroom per group"/>
+        <FIELD NAME="subroom_grouping" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="grouping whose groups become subrooms, 0 for all groups of the course"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -20,6 +31,8 @@
         <FIELD NAME="room_id" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="referenced alfaview room id"/>
         <FIELD NAME="teacher_id" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="referenced alfaview user id for teachers"/>
         <FIELD NAME="student_id" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="referenced alfaview user id for students"/>
+        <FIELD NAME="spectator_id" TYPE="char" LENGTH="36" NOTNULL="false" SEQUENCE="false" COMMENT="access key of the group link for guests joining as Spectator, created on the first join"/>
+        <FIELD NAME="guest_id" TYPE="char" LENGTH="36" NOTNULL="false" SEQUENCE="false" COMMENT="access key of the group link for guests joining as Guest, created on the first join"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="id_primary" TYPE="primary" FIELDS="id"/>
