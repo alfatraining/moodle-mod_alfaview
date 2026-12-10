@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_alfaview';
-$plugin->release = '0.5.1';
-$plugin->version = 2026111300;
+$plugin->release = '0.6.0';
+$plugin->version = 2026121005;
 $plugin->requires = 2024100708;
 // The Moodle Marketplace reads the supported Moodle versions from here. Only add versions that were tested.
 $plugin->supported = [405, 503];

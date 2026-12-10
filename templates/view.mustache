@@ -20,31 +20,72 @@
     Join page of an alfaview classroom.
 
     Context variables required for this template:
-    * joinLink - join.php URL that opens the alfaview app, missing if the classroom has no room
+    * canJoin - true if the user can join, with the buttons or the guest form
+    * joinLink - join.php URL that opens the alfaview app, missing if the classroom has no room or for the guest account
     * webclientJoinLink - join.php URL that opens the web client
+    * guestForm - for the guest account instead of the links: action (join.php URL), cmid, sesskey and name (last name
+      entered)
+    * meeting - date of the meeting, for activities of the type meeting
+    * meetingOpens - notice when the user can join a meeting that hasn't opened yet
+    * meetingEnded - true if the meeting has ended
     * roomMissing - true if the classroom isn't linked to an alfaview room
+    * meetingMissing - true if the activity is a meeting but has none, for example after a restore
+    * guestNotAllowed - true if the user is a guest and the activity's guest_role doesn't allow guests to join
 
     Example context (json):
     {
+        "canJoin": true,
         "joinLink": "https://moodle.example.com/mod/alfaview/join.php?id=1&sesskey=abc",
         "webclientJoinLink": "https://moodle.example.com/mod/alfaview/join.php?id=1&client=web&sesskey=abc"
     }
 }}
 <h2>{{#str}}modulename, mod_alfaview{{/str}}</h2>
 <div class="box py-3 generalbox">
+    {{#meeting}}
+    <p><strong>{{#str}}meeting_date_label, mod_alfaview{{/str}}</strong> {{meeting}}</p>
+    {{/meeting}}
     {{#joinLink}}
-    <div class="pb-3">
-        <a href="{{joinLink}}" class="btn btn-primary">{{#str}}join_button_label, mod_alfaview{{/str}}</a>
+    <div class="pb-2">
+        <a href="{{joinLink}}" class="btn btn-primary mb-2">{{#str}}join_button_label, mod_alfaview{{/str}}</a>
         {{#webclientJoinLink}}
-        <a href="{{webclientJoinLink}}" class="btn btn-outline-primary" target="_blank" rel="noopener">{{#str}}join_webclient_button_label, mod_alfaview{{/str}}</a>
+        <a href="{{webclientJoinLink}}" class="btn btn-outline-primary mb-2" target="_blank" rel="noopener">{{#str}}join_webclient_button_label, mod_alfaview{{/str}}</a>
         {{/webclientJoinLink}}
     </div>
     {{/joinLink}}
+    {{#guestForm}}
+    <form action="{{action}}" method="get" class="pb-2">
+        <input type="hidden" name="id" value="{{cmid}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <div class="mb-3">
+            <label for="mod_alfaview_guestname_{{uniqid}}">{{#str}}guest_name, mod_alfaview{{/str}}</label>
+            <input type="text" class="form-control" id="mod_alfaview_guestname_{{uniqid}}" name="name" value="{{name}}"
+                maxlength="100" autocomplete="name" required style="max-width: 25rem;">
+            <small class="form-text text-muted">{{#str}}guest_name_help, mod_alfaview{{/str}}</small>
+        </div>
+        <button type="submit" name="client" value="app" class="btn btn-primary mb-2">{{#str}}join_button_label, mod_alfaview{{/str}}</button>
+        <button type="submit" name="client" value="web" class="btn btn-outline-primary mb-2" formtarget="_blank">{{#str}}join_webclient_button_label, mod_alfaview{{/str}}</button>
+    </form>
+    {{/guestForm}}
+    {{#meetingOpens}}
+    <div class="alert alert-info">{{meetingOpens}}</div>
+    {{/meetingOpens}}
+    {{#meetingEnded}}
+    <div class="alert alert-info">{{#str}}meeting_ended, mod_alfaview{{/str}}</div>
+    {{/meetingEnded}}
+    {{#meetingMissing}}
+    <div class="alert alert-warning">{{#str}}meeting_missing, mod_alfaview{{/str}}</div>
+    {{/meetingMissing}}
     {{#roomMissing}}
     <div class="alert alert-warning">{{#str}}room_missing, mod_alfaview{{/str}}</div>
     {{/roomMissing}}
+    {{#guestNotAllowed}}
+    <div class="alert alert-info">{{#str}}guest_join_not_allowed, mod_alfaview{{/str}}</div>
+    {{/guestNotAllowed}}
     <p>
         {{#str}}join_help_download, mod_alfaview{{/str}}<br>
+        {{#canJoin}}
+        {{#str}}join_help_webclient, mod_alfaview{{/str}}<br>
+        {{/canJoin}}
         {{#str}}join_help_support, mod_alfaview{{/str}}
     </p>
 </div>

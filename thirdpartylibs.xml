@@ -12,7 +12,7 @@
 		<location>vendor/autoload.php</location>
 		<name>composer/composer</name>
 		<description>Composer autoloader</description>
-		<version>2.10.3</version>
+		<version>2.11.4</version>
 		<license>MIT</license>
 		<licenseversion></licenseversion>
 	</library>
@@ -20,7 +20,7 @@
 		<location>vendor/composer</location>
 		<name>composer/composer</name>
 		<description>Composer autoloader</description>
-		<version>2.10.3</version>
+		<version>2.11.4</version>
 		<license>MIT</license>
 		<licenseversion></licenseversion>
 	</library>

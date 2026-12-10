@@ -28,8 +28,14 @@ use Alfaview\Client\Model\APICredentials;
 use Alfaview\Client\Model\AuthenticateGroupLinkRequestBody;
 use Alfaview\Client\Model\CreateGroupLinksRequestBody;
 use Alfaview\Client\Model\GroupLinkCreate;
+use Alfaview\Client\Model\MeetingCancellation;
+use Alfaview\Client\Model\MeetingCreate;
+use Alfaview\Client\Model\MeetingUpdate;
 use Alfaview\Client\Model\Room;
 use Alfaview\Client\Model\RoomFeatures;
+use Alfaview\Client\Model\RoomFeaturesEdit;
+use Alfaview\Client\Model\RoomUpdate;
+use Alfaview\Client\Model\SubroomEditListItem;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -120,21 +126,33 @@ class mod_alfaview_api {
      * @return string The user access key.
      */
     public function create_user($roomid, $vip = false, $promote = false) {
+        return $this->create_group_link($roomid, $vip && $promote ? 'Moderator' : 'Participant', false);
+    }
+
+    /**
+     * Creates a group link for a room with one of the account's permission groups.
+     *
+     * @param string $roomid The room ID.
+     * @param string $permissiongroup The name of the permission group, e.g. Participant or Guest.
+     * @param bool $required Whether to fail if the account has no such permission group. Otherwise the group link gets
+     *                       alfaview's default permissions.
+     * @return string The access key of the group link.
+     */
+    public function create_group_link($roomid, $permissiongroup, $required = true) {
         try {
             $this->authenticate();
 
-            $grouplinkrole = $vip && $promote ? 'Moderator' : 'Participant';
-
-            $permissiongroups = $this->av->permissionsApi->listPermissionGroups();
-
             $grouplinkcreate = new GroupLinkCreate();
-            $grouplinkcreate->setDescription("$grouplinkrole created by Moodle for $roomid");
+            $grouplinkcreate->setDescription("$permissiongroup created by Moodle for $roomid");
             $grouplinkcreate->setDialInAllowed(false);
 
-            foreach ($permissiongroups as $group) {
-                if ($group->getName() === $grouplinkrole) {
+            foreach ($this->av->permissionsApi->listPermissionGroups() as $group) {
+                if ($group->getName() === $permissiongroup) {
                     $grouplinkcreate->setPermissionGroupId($group->getId());
                 }
+            }
+            if ($required && $grouplinkcreate->getPermissionGroupId() === null) {
+                throw new moodle_exception('user_create_error', 'mod_alfaview');
             }
 
             $grouplinks = new CreateGroupLinksRequestBody();
@@ -249,6 +267,164 @@ class mod_alfaview_api {
         }
 
         return $features !== null && $features->getBlockWebclient() === RoomFeatures::BLOCK_WEBCLIENT_ENABLED;
+    }
+
+    /**
+     * Creates an alfaview meeting.
+     *
+     * @param string $title The meeting title.
+     * @param int $start The start time.
+     * @param int $end The end time.
+     * @param string $timezone The time zone that alfaview shows the times in.
+     * @param int $earlyaccess Minutes before the start in which participants can join.
+     * @param bool $waitingroom Whether participants wait until a moderator admits them.
+     * @param string $waitingroomnote The welcome note of the waiting room.
+     * @param string[] $subroomnames The names of the subrooms.
+     * @return string The meeting ID, which is also the ID of the meeting's room.
+     */
+    public function create_meeting(
+        $title,
+        $start,
+        $end,
+        $timezone,
+        $earlyaccess,
+        $waitingroom,
+        $waitingroomnote,
+        array $subroomnames
+    ) {
+        try {
+            $this->authenticate();
+            $meeting = new MeetingCreate();
+            $meeting->setTitle($title);
+            // Form values are strings, and the SDK sends them as such.
+            $meeting->setStart(new DateTime('@' . (int)$start));
+            $meeting->setEnd(new DateTime('@' . (int)$end));
+            $meeting->setTimezone($timezone);
+            $meeting->setEarlyAccessMinutes((int)$earlyaccess);
+            $meeting->setWaitingRoomEnabled((bool)$waitingroom);
+            if ($waitingroom && $waitingroomnote !== '') {
+                $meeting->setWaitingRoomWelcomeNote($waitingroomnote);
+            }
+            if ($subroomnames) {
+                $meeting->setSubroomDisplayNames($subroomnames);
+            }
+            $meeting->setRoomFeatures(new RoomFeaturesEdit());
+            return $this->av->meetingsApi->createMeeting($meeting)->getId();
+        } catch (ApiException $e) {
+            throw new moodle_exception('meeting_create_error', 'mod_alfaview', '', null, $e->getMessage());
+        }
+    }
+
+    /**
+     * Changes the title and times of an alfaview meeting.
+     *
+     * alfaview refuses changes once the meeting has started.
+     *
+     * @param string $meetingid The meeting ID.
+     * @param string $title The meeting title.
+     * @param int $start The start time.
+     * @param int $end The end time.
+     * @param int $earlyaccess Minutes before the start in which participants can join.
+     */
+    public function update_meeting($meetingid, $title, $start, $end, $earlyaccess) {
+        try {
+            $this->authenticate();
+            $meeting = new MeetingUpdate();
+            $meeting->setTitle($title);
+            $meeting->setStart(new DateTime('@' . (int)$start));
+            $meeting->setEnd(new DateTime('@' . (int)$end));
+            $meeting->setEarlyAccessMinutes((int)$earlyaccess);
+            $this->av->meetingsApi->updateMeeting($meetingid, $meeting);
+        } catch (ApiException $e) {
+            throw new moodle_exception('meeting_update_error', 'mod_alfaview', '', null, $e->getMessage());
+        }
+    }
+
+    /**
+     * Sets the waiting room and the subrooms of a meeting's room.
+     *
+     * Meetings can't change these after creation, but their room can. The room belongs to the meeting alone, so this
+     * affects no other room. Subrooms that already exist with a wanted name are kept, all others are deleted.
+     *
+     * @param string $meetingid The meeting ID.
+     * @param bool $waitingroom Whether participants wait until a moderator admits them.
+     * @param string $waitingroomnote The welcome note of the waiting room.
+     * @param string[] $subroomnames The names of the subrooms.
+     */
+    public function update_meeting_room($meetingid, $waitingroom, $waitingroomnote, array $subroomnames) {
+        try {
+            $this->authenticate();
+            $existing = [];
+            foreach ($this->av->roomsApi->getRoom($meetingid)->getSubrooms() ?? [] as $subroom) {
+                $existing[$subroom->getDisplayName()] = $subroom->getId();
+            }
+            $subrooms = [];
+            foreach ($subroomnames as $name) {
+                $subroom = new SubroomEditListItem();
+                $subroom->setDisplayName($name);
+                if (isset($existing[$name])) {
+                    $subroom->setId($existing[$name]);
+                }
+                $subrooms[] = $subroom;
+            }
+
+            $room = new RoomUpdate();
+            $room->setWaitingRoomEnabled((bool)$waitingroom);
+            $room->setWaitingRoomWelcomeNote($waitingroom && $waitingroomnote !== '' ? $waitingroomnote : null);
+            $room->setSubrooms($subrooms);
+            $this->av->roomsApi->updateRoom($meetingid, $room);
+        } catch (ApiException $e) {
+            throw new moodle_exception('meeting_update_error', 'mod_alfaview', '', null, $e->getMessage());
+        }
+    }
+
+    /**
+     * Deletes an alfaview meeting through the cancellation endpoint, without notifying anyone.
+     *
+     * @param string $meetingid The meeting ID.
+     */
+    public function cancel_meeting($meetingid) {
+        try {
+            $this->authenticate();
+            $cancellation = new MeetingCancellation();
+            $cancellation->setSendNotification(false);
+            $this->av->meetingsApi->cancelMeeting($meetingid, $cancellation);
+        } catch (ApiException $e) {
+            throw new moodle_exception('meeting_cancel_error', 'mod_alfaview', '', null, $e->getMessage());
+        }
+    }
+
+    /**
+     * Returns the access keys of a room's group links by the name of their permission group.
+     *
+     * Meetings get group links for Moderator, Participant, Guest and Spectator when they are created.
+     *
+     * @param string $roomid The room ID.
+     * @return string[] Access keys, keyed by permission group name.
+     */
+    public function get_group_link_access_keys($roomid) {
+        try {
+            $this->authenticate();
+            $groups = [];
+            foreach ($this->av->permissionsApi->listPermissionGroups() as $group) {
+                $groups[$group->getId()] = $group->getName();
+            }
+            $accesskeys = [];
+            $pagetoken = null;
+            do {
+                $reply = $this->av->guestsApi->listGroupLinksForRoom($roomid, $pagetoken);
+                foreach ($reply->getData() as $grouplink) {
+                    $group = $groups[$grouplink->getPermissionGroupId()] ?? null;
+                    if ($group !== null && !isset($accesskeys[$group])) {
+                        $accesskeys[$group] = $grouplink->getAccessKey();
+                    }
+                }
+                $pagetoken = $reply->getNextPageToken();
+            } while (!empty($pagetoken));
+            return $accesskeys;
+        } catch (ApiException $e) {
+            throw new moodle_exception('meeting_create_error', 'mod_alfaview', '', null, $e->getMessage());
+        }
     }
 
     /**

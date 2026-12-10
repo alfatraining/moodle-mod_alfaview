@@ -36,16 +36,23 @@ class backup_alfaview_activity_structure_step extends backup_activity_structure_
      * @return backup_nested_element The activity element wrapped in the standard activity structure.
      */
     protected function define_structure() {
-        $alfaview = new backup_nested_element('alfaview', ['id'], ['name', 'intro', 'introformat', 'room_id']);
+        $alfaview = new backup_nested_element('alfaview', ['id'], [
+            'name', 'intro', 'introformat', 'type', 'guest_role', 'meeting_start', 'meeting_end', 'early_access',
+            'waiting_room', 'waiting_room_note', 'subrooms', 'subroom_grouping', 'timecreated', 'timemodified', 'room_id',
+        ]);
 
+        // A meeting belongs to its activity, so a restore creates a new one instead of using the room ID.
         $alfaview->set_source_sql(
-            'SELECT a.id, a.name, a.intro, a.introformat, rs.room_id
+            "SELECT a.id, a.name, a.intro, a.introformat, a.type, a.guest_role, a.meeting_start, a.meeting_end,
+                    a.early_access, a.waiting_room, a.waiting_room_note, a.subrooms, a.subroom_grouping, a.timecreated,
+                    a.timemodified, CASE WHEN a.type = 'meeting' THEN NULL ELSE rs.room_id END AS room_id
                FROM {alfaview} a
           LEFT JOIN {alfaview_room_settings} rs ON rs.id = a.room_settings_id
-              WHERE a.id = ?',
+              WHERE a.id = ?",
             [backup::VAR_ACTIVITYID]
         );
 
+        $alfaview->annotate_ids('grouping', 'subroom_grouping');
         $alfaview->annotate_files('mod_alfaview', 'intro', null);
 
         return $this->prepare_activity_structure($alfaview);
