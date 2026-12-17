@@ -4,15 +4,15 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7592fd7068c8a199615e432c409a3dd4",
+    "content-hash": "1130e25b3d6e307082bec8ba8a9c3a71",
     "packages": [
         {
             "name": "alfatraining/alfaview-php-sdk",
-            "version": "v3.0.0",
+            "version": "v3.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/alfatraining/alfaview-php-sdk.git",
-                "reference": "c1a08a1099b382d80c8bc88f8db5d3deafe2a4dd"
+                "reference": "68bc6537be81eb7a9eb87fe7225225e1f1693117"
             },
             "require": {
                 "ext-curl": "*",
@@ -20,7 +20,7 @@
                 "ext-mbstring": "*",
                 "guzzlehttp/guzzle": "^7.3",
                 "guzzlehttp/psr7": "^1.7 || ^2.0",
-                "php": ">=8.3"
+                "php": ">=8.1"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.5",
@@ -54,7 +54,7 @@
                 "rest",
                 "sdk"
             ],
-            "time": "2026-11-11T10:45:04+00:00"
+            "time": "2026-12-17T11:31:09+00:00"
         }
     ],
     "packages-dev": [],
@@ -65,5 +65,5 @@
     "prefer-lowest": false,
     "platform": {},
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
