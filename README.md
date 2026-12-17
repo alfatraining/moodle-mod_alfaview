@@ -27,7 +27,7 @@ name.
 
 ## Requirements
 
-- Moodle 4.5.8 or later and PHP 8.3 or later
+- Moodle 4.5.8 or later (PHP 8.1 or later)
 - An alfaview plan with API access (the Free plan doesn't include it, see [pricing](https://alfaview.com/en/pricing)).
   The user who creates the API key needs permission to administrate users and rooms.
 - The alfaview app on the participants' devices ([download](https://alfaview.com/en/download)), or a current version

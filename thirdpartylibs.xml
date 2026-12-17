@@ -4,7 +4,7 @@
 		<location>vendor/alfatraining/alfaview-php-sdk</location>
 		<name>alfatraining/alfaview-php-sdk</name>
 		<description>PHP client for the alfaview API v2</description>
-		<version>v3.0.0</version>
+		<version>v3.0.1</version>
 		<license>MIT</license>
 		<licenseversion></licenseversion>
 	</library>
